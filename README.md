@@ -12,7 +12,9 @@ browser — no build step, no downloads, no network requests. Cross a
 4-chapter main story to the Ashen Gate; and help the Vale's townsfolk along
 the way.
 
-![Emberfall Town at dusk](screenshots/1-cover.jpg)
+![Aurelia Vale title screen](screenshots/1-title.jpg)
+
+![Emberfall Town at dusk](screenshots/2-cover.jpg)
 
 ## What's in the Vale
 
@@ -21,27 +23,29 @@ counts the same tables the game runs on.
 
 - 🗺️ **8 regions** — Emberfall Town, Verdant Weald, Sunspire Dunes, Frostmere
   Peaks, Mirefen Hollow, Coralstrand Port, Ashen Wastes, Starfall Highlands
-- 📜 **12 quests** — a 4-chapter main story plus 8 side quests, with a quest
-  journal, tracker, gold route line and objective markers
-- 🧑 **14 townsfolk** with names, roles and dialogue; 3 run shops, 1 runs a forge
+- 📜 **15 quests** — a 4-chapter main story plus 11 side quests, with a quest
+  journal, tracker, gold route line and objective markers from the first second
+- 🧑 **16 townsfolk** with names, roles and dialogue; 3 run shops, 1 runs a forge
 - ⭐ **48 Star Shards** to collect, plus Moonherb, Glowcaps and Iron Ore
-- 👹 **6 monster kinds** (73 monsters in the world, including the Cinder
+- 👹 **7 monster kinds** (85 monsters in the world, including the Cinder
   Warden boss) — thorn sprites, frost wolves, dune scorpions, mire lurkers,
-  ember imps and gloom crabs
+  ember imps, gloom crabs and crystal golems; chain **combos and crits**
+  against telegraphed, dodgeable strikes
 - 🏛️ **10 landmarks** — clocktower, lighthouse, obelisk, Heart Tree, Witch
   Tree, Ashen Gate, Starfall Shrine, Crystal Arch, Aurora Lodge, Drowned Bell
 - 🐎 **3 vehicle kinds** (6 vehicles) — horses for land, sailboats for lake
   and sea, steam carts that fly along roads
-- 🏆 **12 achievements**, levelling, gear upgrades, crafting, a full
+- 🔥 **10 campfires** on the roads between regions — rest to heal, pass time
+  and set your waking point
+- 🏆 **14 achievements**, levelling, gear upgrades, crafting, a full
   day–night cycle (8 minutes a day) and regional weather: rain, snow,
-  sandstorms, swamp fog and drifting embers
+  sandstorms, swamp fog and drifting embers, under drifting cloud shadows
 - 💾 Autosaves to your browser; continue from the title screen
 - 🔊 Synthesised WebAudio sound effects (mutable with N); a minimap, big map
   with route line, region discovery banners and a living quest tracker
 
-![Rain over the Verdant Weald](screenshots/2-weald-rain.jpg)
-![The map of Aurelia Vale](screenshots/3-world-map.jpg)
-![Coralstrand Port at night](screenshots/4-port-night.jpg)
+![Crystal golems in the Starfall Highlands](screenshots/3-crystal-golem.jpg)
+![The map of Aurelia Vale](screenshots/4-world-map.jpg)
 
 ## How to play
 
@@ -59,6 +63,7 @@ npx serve game        # or: python3 -m http.server -d game
 | F | Talk — accept and hand in quests, open shops |
 | E | Mount / dismount a horse, sailboat or steam cart |
 | Q / R | Healing Potion / Star Elixir |
+| G | Rest at a campfire (heal, pass time, set waking point) |
 | M · L · I | World map · quest journal & achievements · satchel |
 | P · N · H | Save now · mute · help |
 

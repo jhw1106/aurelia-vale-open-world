@@ -79,6 +79,12 @@ export const NPCS = [
   { id: 'kael', name: 'Kael', role: 'Cartwright', x: 3480, y: 2220, color: '#6e5a3c', hair: '#4a3420',
     lines: ['Steam cart runs the east road like a kettle with opinions.',
             'She is fast on roads, sulky off them. Like me.'] },
+  { id: 'orin', name: 'Orin', role: 'Crystal Miner', x: 2760, y: 900, color: '#7a5cc4', hair: '#3a2c4a',
+    lines: ['The crystal golems were statues last spring. Now they walk, and they object to mining.',
+            'Hit them hard and they ring like bells. Beautiful, right up until they hit back.'] },
+  { id: 'sable', name: 'Sable', role: 'Ember Scout', x: 3560, y: 1920, color: '#a84a2c', hair: '#1c1410',
+    lines: ['I watch the Ashen Gate so the Vale can sleep. The imps test the road every dusk.',
+            'Rest at my campfire whenever the cinders get in your eyes. G, if your hands remember.'] },
 ];
 
 export const ENEMY_KINDS = [
@@ -88,6 +94,7 @@ export const ENEMY_KINDS = [
   { id: 'lurker', name: 'Mire Lurker', region: 'mirefen', hp: 64, dmg: 13, speed: 92, xp: 28, gold: [8, 16], color: '#5c7a5e', dark: '#33473a', r: 26 },
   { id: 'imp', name: 'Ember Imp', region: 'ashen', hp: 58, dmg: 15, speed: 132, xp: 34, gold: [12, 24], color: '#e06a2c', dark: '#8a3418', r: 21 },
   { id: 'crab', name: 'Gloom Crab', region: 'coralstrand', hp: 70, dmg: 12, speed: 86, xp: 26, gold: [10, 20], color: '#7a5c8a', dark: '#4a3460', r: 27 },
+  { id: 'golem', name: 'Crystal Golem', region: 'starfall', hp: 96, dmg: 16, speed: 74, xp: 42, gold: [16, 30], color: '#b48ce0', dark: '#6e4a9e', r: 30 },
 ];
 
 export const QUESTS = [
@@ -140,6 +147,15 @@ export const QUESTS = [
   { id: 's8', title: 'A Parcel for the Captain', giver: 'tam', reward: { gold: 65, xp: 40 },
     stages: [ { type: 'talk', npc: 'tam', text: 'Collect the parcel from Old Tam' },
               { type: 'talk', npc: 'sella', text: 'Deliver it to Captain Sella' } ] },
+  { id: 's9', title: 'Crystal Fever', giver: 'orin', reward: { gold: 130, xp: 80 },
+    stages: [ { type: 'kill', kind: 'golem', n: 3, text: 'Shatter the Crystal Golems' },
+              { type: 'talk', npc: 'orin', text: 'Tell Orin the mine is quiet again' } ] },
+  { id: 's10', title: 'Embers on the East Road', giver: 'sable', reward: { gold: 120, xp: 75 },
+    stages: [ { type: 'kill', kind: 'imp', n: 4, text: 'Clear Ember Imps from the east road' },
+              { type: 'talk', npc: 'sable', text: 'Report to Sable at her campfire' } ] },
+  { id: 's11', title: 'Scorpions in the Silk', giver: 'zara', reward: { gold: 105, xp: 65 },
+    stages: [ { type: 'kill', kind: 'scorpion', n: 4, text: 'Drive Dune Scorpions from the oasis' },
+              { type: 'talk', npc: 'zara', text: 'Collect Zara\u2019s thanks (and her coin)' } ] },
 ];
 
 export const ACHIEVEMENTS = [
@@ -155,6 +171,8 @@ export const ACHIEVEMENTS = [
   { id: 'quest-6', name: 'Friend of the Vale', desc: 'Complete 6 quests' },
   { id: 'crafter', name: 'Master of the Forge', desc: 'Craft 5 items' },
   { id: 'dawnbringer', name: 'Dawnbringer', desc: 'Complete the main story' },
+  { id: 'blade-dancer', name: 'Blade Dancer', desc: 'Land an 8-hit combo' },
+  { id: 'hearth', name: 'Hearth & Home', desc: 'Rest at a campfire' },
 ];
 
 export const ITEMS = {

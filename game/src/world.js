@@ -62,25 +62,40 @@ function scatter(seed, n, place) {
   }
   return out;
 }
-export const PROPS = scatter(1224, 1500, (r) => {
+export const PROPS = scatter(1224, 2350, (r) => {
   const x = 60 + r() * (WORLD.w - 120), y = 60 + r() * (WORLD.h - 120);
   const b = biomeAt(x, y);
   if (b === 'sea' || b === 'lake' || b === 'river') return null;
   if (roadDist(x, y) < 52) return null;
   for (const bd of BUILDINGS) if (Math.abs(x - bd[0]) < 110 && Math.abs(y - bd[1]) < 100) return null;
   const kinds = {
-    forest: ['pine', 'pine', 'oak', 'bush', 'rock', 'flowers'],
-    town: ['oak', 'lamp', 'bush', 'flowers', 'fence', 'barrel'],
-    desert: ['cactus', 'rock', 'bones', 'palm', 'bush'],
-    snow: ['snowpine', 'snowpine', 'rock', 'ice', 'bush'],
-    swamp: ['willow', 'reeds', 'glowshroom', 'rock', 'bush'],
-    coast: ['palm', 'oak', 'rock', 'flowers', 'barrel'],
-    volcanic: ['basalt', 'lava', 'bones', 'rock', 'ashpine'],
-    highland: ['pine', 'crystal', 'rock', 'flowers', 'oak'],
-    beach: ['palm', 'rock', 'shell'],
+    forest: ['pine', 'pine', 'pine', 'oak', 'bush', 'rock', 'flowers', 'tent'],
+    town: ['oak', 'lamp', 'bush', 'flowers', 'fence', 'barrel', 'crate', 'hay', 'lamp'],
+    desert: ['cactus', 'cactus', 'rock', 'bones', 'palm', 'bush', 'signpost'],
+    snow: ['snowpine', 'snowpine', 'snowpine', 'rock', 'ice', 'bush', 'tent'],
+    swamp: ['willow', 'willow', 'reeds', 'glowshroom', 'rock', 'bush', 'signpost'],
+    coast: ['palm', 'palm', 'oak', 'rock', 'flowers', 'barrel', 'crate'],
+    volcanic: ['basalt', 'basalt', 'lava', 'bones', 'rock', 'ashpine', 'signpost'],
+    highland: ['pine', 'pine', 'crystal', 'rock', 'flowers', 'oak', 'tent'],
+    beach: ['palm', 'rock', 'shell', 'crate'],
   }[b] || ['oak', 'rock'];
   return { x, y, kind: kinds[Math.floor(r() * kinds.length)], s: 0.8 + r() * 0.55, v: r() };
 }).sort((a, b) => a.y - b.y);
+
+// Campfires: rest spots on the roads between regions (press G to rest,
+// heal and set your waking point). Hand-placed so every journey has one.
+export const CAMPFIRES = [
+  { x: 2520, y: 2280, name: 'Emberfall South Fire' },
+  { x: 1650, y: 1560, name: 'Weald Road Fire' },
+  { x: 2420, y: 1180, name: 'Shrine Road Fire' },
+  { x: 3220, y: 1520, name: 'Dune Road Fire' },
+  { x: 3520, y: 1980, name: 'Sable\u2019s Watch Fire' },
+  { x: 3160, y: 2680, name: 'Harbour Road Fire' },
+  { x: 1560, y: 2580, name: 'Mirefen Road Fire' },
+  { x: 2060, y: 820, name: 'Frostmere Road Fire' },
+  { x: 1180, y: 1980, name: 'Heartwood Fire' },
+  { x: 4040, y: 2620, name: 'Cinder Shore Fire' },
+];
 
 export const SHARDS = scatter(777, 48, (r) => {
   const region = REGIONS[Math.floor(r() * REGIONS.length)];
@@ -130,14 +145,33 @@ export function drawTerrain(ctx, cam, vw, vh, t) {
           ctx.quadraticCurveTo(sx + 26 + h * 20, wy - 5, sx + 44 + h * 16, wy);
           ctx.stroke();
         }
+        // sun glitter dancing on the water
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        for (let i = 0; i < 3; i++) {
+          const gx = sx + hash(x + i * 31, y + 9) * TILE;
+          const gy = sy + hash(x + 9, y + i * 37) * TILE;
+          const tw = Math.max(0, Math.sin(t * 2.6 + h * 24 + i * 2.1));
+          if (tw > 0.72) ctx.fillRect(gx, gy, 7 * tw, 2);
+        }
       } else {
         // speckles: grass tufts, sand ripples, snow sparkle, ash
         ctx.fillStyle = b === 'desert' || b === 'beach' ? 'rgba(160,120,60,0.35)'
           : b === 'snow' ? 'rgba(255,255,255,0.8)'
           : b === 'volcanic' ? 'rgba(30,22,20,0.4)' : 'rgba(20,60,25,0.30)';
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 5; i++) {
           const px = sx + hash(x + i * 13, y) * TILE, py = sy + hash(x, y + i * 17) * TILE;
           ctx.fillRect(px, py, b === 'snow' ? 3 : 5, 2);
+        }
+        if (h > 0.3 && (b === 'forest' || b === 'town' || b === 'highland' || b === 'coast' || b === 'swamp')) {
+          // grass blades swaying in the wind
+          ctx.strokeStyle = 'rgba(28,84,36,0.55)'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let i = 0; i < 4; i++) {
+            const px = sx + hash(x + i * 29, y + 7) * TILE, py = sy + hash(x + 3, y + i * 23) * TILE;
+            const sway = Math.sin(t * 1.8 + px * 0.05 + py * 0.03) * 2.6;
+            ctx.moveTo(px, py); ctx.lineTo(px + sway, py - 7 - hash(i, x) * 5);
+          }
+          ctx.stroke();
         }
         if (b === 'forest' || b === 'town' || b === 'highland' || b === 'coast') {
           if (h > 0.82) { // wildflower dots
@@ -376,6 +410,94 @@ export function drawProp(ctx, p, cam, t, night) {
       ctx.fillStyle = '#a8825c';
       for (let i = -1; i <= 1; i++) ctx.fillRect(x + i * 22 * s - 3, y - 22 * s, 6, 24 * s);
       ctx.fillRect(x - 34 * s, y - 18 * s, 68 * s, 5); ctx.fillRect(x - 34 * s, y - 9 * s, 68 * s, 5);
+      break; }
+    case 'campfire': {
+      // stone ring, crossed logs, living flame with ember sparks
+      ctx.fillStyle = '#7a828c';
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283;
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * 24 * s, y + Math.sin(a) * 11 * s, 6 * s, 0, 6.283); ctx.fill(); }
+      ctx.fillStyle = 'rgba(60,44,30,0.9)';
+      ctx.beginPath(); ctx.ellipse(x, y, 21 * s, 9 * s, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#5a3c22'; ctx.lineWidth = 6 * s; ctx.lineCap = 'round';
+      for (const a of [0.5, 2.2, 4.0]) { ctx.beginPath();
+        ctx.moveTo(x - Math.cos(a) * 17 * s, y - Math.sin(a) * 6 * s);
+        ctx.lineTo(x + Math.cos(a) * 17 * s, y + Math.sin(a) * 6 * s - 4 * s); ctx.stroke(); }
+      const fl = 1 + Math.sin(t * 9 + p.x) * 0.14 + Math.sin(t * 23 + p.y) * 0.07;
+      const glowR = (58 + night * 70) * s;
+      const g = ctx.createRadialGradient(x, y - 16 * s, 3, x, y - 16 * s, glowR);
+      g.addColorStop(0, `rgba(255,170,70,${0.34 + night * 0.4})`); g.addColorStop(1, 'rgba(255,140,50,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 16 * s, glowR, 0, 6.283); ctx.fill();
+      for (const [w, hgt, c] of [[15, 40, '#e06a2c'], [10, 31, '#f29a3c'], [5.5, 21, '#ffe9a8']]) {
+        ctx.fillStyle = c; ctx.beginPath();
+        ctx.moveTo(x - w * s, y - 3 * s);
+        ctx.quadraticCurveTo(x - w * 0.7 * s, y - hgt * 0.62 * s * fl, x + Math.sin(t * 7 + p.x) * 3 * s, y - hgt * s * fl);
+        ctx.quadraticCurveTo(x + w * 0.7 * s, y - hgt * 0.62 * s * fl, x + w * s, y - 3 * s);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#ffb04a';
+      for (let i = 0; i < 4; i++) {
+        const ph = (t * 0.55 + hash(p.x, i)) % 1;
+        ctx.globalAlpha = 1 - ph;
+        ctx.beginPath();
+        ctx.arc(x + Math.sin(t * 3 + i * 2.4) * 9 * s, y - 14 * s - ph * 52 * s, 2.1 * s, 0, 6.283);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      break; }
+    case 'signpost': {
+      ctx.fillStyle = '#6a4a2c'; ctx.fillRect(x - 3 * s, y - 52 * s, 6 * s, 54 * s);
+      ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(x, y - 55 * s, 4.4 * s, 0, 6.283); ctx.fill();
+      const boards = [[1, -46, '#a87644'], [-1, -34, '#96683c'], [1, -22, '#a87644']];
+      for (const [dir, oy, c] of boards) {
+        ctx.fillStyle = c; ctx.beginPath();
+        ctx.moveTo(x, y + (oy - 5) * s);
+        ctx.lineTo(x + dir * 34 * s, y + (oy - 5) * s);
+        ctx.lineTo(x + dir * 42 * s, y + oy * s);
+        ctx.lineTo(x + dir * 34 * s, y + (oy + 5) * s);
+        ctx.lineTo(x, y + (oy + 5) * s);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(70,48,28,0.75)'; ctx.lineWidth = 1.8; ctx.beginPath();
+        ctx.moveTo(x + dir * 6 * s, y + oy * s); ctx.lineTo(x + dir * 28 * s, y + oy * s); ctx.stroke();
+      }
+      break; }
+    case 'tent': {
+      const c = ['#c47a4a', '#7a9a5e', '#b84a5e', '#5c7a9e'][Math.floor(p.v * 4)];
+      ctx.fillStyle = c; ctx.beginPath();
+      ctx.moveTo(x - 38 * s, y + 2); ctx.lineTo(x, y - 48 * s); ctx.lineTo(x + 38 * s, y + 2);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.20)'; ctx.beginPath();
+      ctx.moveTo(x, y - 48 * s); ctx.lineTo(x + 38 * s, y + 2); ctx.lineTo(x + 6 * s, y + 2);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#3c2c22'; ctx.beginPath();
+      ctx.moveTo(x - 11 * s, y + 2); ctx.lineTo(x, y - 30 * s); ctx.lineTo(x + 11 * s, y + 2);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(90,70,50,0.8)'; ctx.lineWidth = 1.8;
+      for (const dir of [-1, 1]) { ctx.beginPath();
+        ctx.moveTo(x + dir * 34 * s, y - 8 * s); ctx.lineTo(x + dir * 50 * s, y + 4); ctx.stroke(); }
+      ctx.fillStyle = '#f2c14e'; ctx.beginPath();
+      ctx.moveTo(x, y - 48 * s); ctx.lineTo(x + 15 * s, y - 43 * s); ctx.lineTo(x, y - 38 * s); ctx.fill();
+      break; }
+    case 'hay': {
+      ctx.fillStyle = '#e3c47f';
+      ctx.beginPath(); ctx.ellipse(x, y - 13 * s, 25 * s, 15 * s, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(160,120,60,0.65)'; ctx.lineWidth = 2;
+      for (let i = -2; i <= 2; i++) { ctx.beginPath();
+        ctx.ellipse(x, y - 13 * s, Math.abs(i) * 9 * s + 4, 14 * s, 0, 0, 6.283); ctx.stroke(); }
+      ctx.strokeStyle = '#c9a63c';
+      for (let i = 0; i < 5; i++) { ctx.beginPath();
+        ctx.moveTo(x - 20 * s + i * 9 * s, y - 24 * s);
+        ctx.lineTo(x - 24 * s + i * 10 * s, y - 32 * s); ctx.stroke(); }
+      break; }
+    case 'crate': {
+      ctx.fillStyle = '#a87644'; ctx.fillRect(x - 16 * s, y - 30 * s, 32 * s, 32 * s);
+      ctx.fillStyle = '#96683c'; ctx.fillRect(x + 8 * s, y - 18 * s, 24 * s, 20 * s);
+      ctx.strokeStyle = 'rgba(70,48,28,0.8)'; ctx.lineWidth = 2.4;
+      ctx.strokeRect(x - 16 * s, y - 30 * s, 32 * s, 32 * s);
+      ctx.beginPath(); ctx.moveTo(x - 16 * s, y - 30 * s); ctx.lineTo(x + 16 * s, y + 2 * s);
+      ctx.moveTo(x + 16 * s, y - 30 * s); ctx.lineTo(x - 16 * s, y + 2 * s); ctx.stroke();
+      ctx.fillStyle = '#e05a5a';
+      for (let i = 0; i < 4; i++) { ctx.beginPath();
+        ctx.arc(x - 9 * s + i * 6.5 * s, y - 33 * s, 3.4 * s, 0, 6.283); ctx.fill(); }
       break; }
     default: break;
   }
