@@ -43,6 +43,10 @@ const S = {
   swingT: 0, swingCd: 0, hurtT: 0, dodgeT: 0, saveT: 20, startedAt: Date.now(),
   combo: 0, comboT: 0, hitstop: 0, introT: 0, displayHp: 100,
   respawn: { x: 2400, y: 2080, name: 'Emberfall fountain' }, rested: false,
+  // v3: first-30-seconds tutorial, touch controls, ambient score, ending
+  tutorial: { moved: false, talked: false, attacked: false, doneT: 0 },
+  touch: { seen: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 },
+  ambientT: 2.5, chord: 0, endingT: 0, saveFlashT: 0, playT: 0,
 };
 for (const q of QUESTS) S.quests[q.id] = { state: 'available', stage: 0, count: 0 };
 
@@ -131,6 +135,15 @@ const sfx = {
   ach: () => [784, 988, 1175].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'sine', 0.1), i * 90)),
   mount: () => tone(330, 0.16, 'triangle', 0.09, 160),
   splash: () => tone(300, 0.2, 'sine', 0.05, -170),
+  // gentle ambient pad: one slow chord every few seconds under the action
+  ambient: (chord) => {
+    const chords = [[220, 261.6, 329.6], [174.6, 220, 261.6], [196, 261.6, 329.6], [196, 246.9, 293.7]];
+    chords[chord % chords.length].forEach((f, i) =>
+      setTimeout(() => tone(f, 3.8, 'sine', 0.028), i * 260));
+    tone(chords[chord % chords.length][0] / 2, 4.2, 'triangle', 0.02);
+  },
+  fanfare: () => [523, 659, 784, 1046, 784, 1046].forEach((f, i) =>
+    setTimeout(() => tone(f, 0.5, 'triangle', 0.11), i * 190)),
 };
 
 // ---------------------------------------------------------------- helpers
@@ -143,6 +156,7 @@ function floater(x, y, text, color = '#fff', size = 16) {
   S.floaters.push({ x: x + (Math.random() - 0.5) * 22, y, text, color, t: 0, size });
 }
 function burst(x, y, n, color, speed = 130, life = 0.6, size = 3.4, grav = 0) {
+  if (S.particles.length > 460) S.particles.splice(0, S.particles.length - 460);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, v = speed * (0.3 + Math.random() * 0.9);
     S.particles.push({
@@ -259,6 +273,23 @@ function completeQuest(q) {
   const nextMain = QUESTS.find((x) => x.main && S.quests[x.id].state === 'available' && mainUnlocked(x));
   const anyActive = QUESTS.find((x) => S.quests[x.id].state === 'active');
   S.tracked = anyActive ? anyActive.id : (nextMain ? nextMain.id : q.id);
+  // chapter cards keep the main story feeling like one connected tale
+  const CHAPTERS = { m2: 'Chapter II', m3: 'Chapter III', m4: 'Chapter IV' };
+  if (q.main && nextMain && CHAPTERS[nextMain.id]) {
+    const giver = npcById(nextMain.giver);
+    S.banner = { title: `${CHAPTERS[nextMain.id]} — ${nextMain.title}`,
+      sub: `Speak with ${giver.name} · follow the gold route`, t: 0 };
+  }
+  if (q.id === 'm4') {
+    // the ending: dawn breaks over the Vale
+    S.endingT = 9; S.hour = 6.4; S.weather = 'clear';
+    sfx.fanfare();
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => burst(S.player.x + (Math.random() - 0.5) * 520,
+        S.player.y - 180 - Math.random() * 160, 46,
+        ['#ffe9a8', '#f2a8c8', '#a8e8f0', '#b8f0a8'][i % 4], 230, 1.3, 4.2, 90), i * 420);
+    }
+  }
   checkAchievements(); saveGame(true);
 }
 function questEvent(type, key) {
@@ -293,11 +324,12 @@ function saveGame(quiet = false) {
       quests: S.quests, tracked: S.tracked, hour: S.hour,
       visited: [...S.visited], achievements: [...S.achievements],
       stats: { ...S.stats, mounts: [...S.stats.mounts] },
-      respawn: S.respawn,
+      respawn: S.respawn, tutorial: S.tutorial,
       shards: SHARDS.map((s) => s.taken ? 1 : 0),
       pickups: PICKUPS.map((s) => s.taken ? 1 : 0),
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    S.saveFlashT = 1.6;
     if (!quiet) toast('Game saved', '💾');
   } catch { /* storage unavailable: play on without saving */ }
 }
@@ -311,6 +343,7 @@ function loadGame() {
     S.visited = new Set(d.visited); S.achievements = new Set(d.achievements);
     S.stats = { ...d.stats, mounts: new Set(d.stats.mounts) };
     if (d.respawn) S.respawn = d.respawn;
+    if (d.tutorial) S.tutorial = { ...S.tutorial, ...d.tutorial };
     S.displayHp = S.player.hp; S.introT = 0;
     SHARDS.forEach((s, i) => { s.taken = !!d.shards[i]; });
     PICKUPS.forEach((s, i) => { s.taken = !!d.pickups[i]; });
@@ -332,6 +365,7 @@ function nearestVehicle(maxD = 96) {
 }
 function talkTo(npc) {
   const p = S.player;
+  S.tutorial.talked = true;
   // quest hand-ins / accepts first
   for (const q of QUESTS) {
     const st = S.quests[q.id];
@@ -421,6 +455,7 @@ function restAtCampfire() {
 function attack() {
   const p = S.player;
   if (S.swingCd > 0 || S.panel) return;
+  S.tutorial.attacked = true;
   S.swingCd = 0.36; S.swingT = 0.22;
   sfx.swing();
   const aim = Math.atan2(S.mouse.y + S.cam.y - p.y, S.mouse.x + S.cam.x - p.x);
@@ -504,7 +539,23 @@ function update(dt) {
   for (const f of S.floaters) { f.t += dt; f.y -= 42 * dt; }
   S.floaters = S.floaters.filter((f) => f.t < 1.5);
   S.shake = Math.max(0, S.shake - dt * 26);
+  S.saveFlashT = Math.max(0, S.saveFlashT - dt);
+  if (S.endingT > 0) S.endingT = Math.max(0, S.endingT - dt);
   if (S.mode !== 'play') return;
+  S.playT += dt;
+  // ambient score: a soft chord every ~7 seconds, only once audio is unlocked
+  if (!SHOT && AC && !S.muted) {
+    S.ambientT -= dt;
+    if (S.ambientT <= 0) { S.ambientT = 7; sfx.ambient(S.chord++); }
+  }
+  // tutorial completion: all three first steps done -> celebrate once, fade out
+  const tut = S.tutorial;
+  if (tut.moved && tut.talked && tut.attacked && tut.doneT === 0) {
+    tut.doneT = 0.001;
+    toast('You are ready, dawn-bringer — the Vale is yours to explore', '✦');
+    sfx.quest();
+    burst(S.player.x, S.player.y - 40, 36, '#ffe9a8', 170, 1, 3.8, -50);
+  } else if (tut.doneT > 0) tut.doneT += dt;
 
   if (!SHOT) {
     S.hour = (S.hour + dt * (24 / 480)) % 24; // a full day in 8 minutes
@@ -524,12 +575,18 @@ function update(dt) {
   if (S.introT > 0) S.introT = Math.max(0, S.introT - dt);
   S.displayHp = lerp(S.displayHp, S.player.hp, 1 - Math.pow(0.02, dt));
 
-  // movement
+  // movement (keyboard, or the touch joystick on the left half of the screen)
   let mx = (S.keys.d || S.keys.arrowright ? 1 : 0) - (S.keys.a || S.keys.arrowleft ? 1 : 0);
   let my = (S.keys.s || S.keys.arrowdown ? 1 : 0) - (S.keys.w || S.keys.arrowup ? 1 : 0);
+  let analog = 1;
+  if (mx === 0 && my === 0 && S.touch.id !== null) {
+    const mag = Math.hypot(S.touch.dx, S.touch.dy);
+    if (mag > 0.14) { mx = S.touch.dx / mag; my = S.touch.dy / mag; analog = Math.min(1, mag); }
+  }
   const moving = mx !== 0 || my !== 0;
   p.moving = moving;
   if (moving) {
+    S.tutorial.moved = true;
     const len = Math.hypot(mx, my); mx /= len; my /= len;
     p.dir = Math.atan2(my, mx);
     const inWater = !!waterAt(p.x, p.y);
@@ -540,8 +597,9 @@ function update(dt) {
       if (p.vehicle.kind === 'cart') speed = roadDist(p.x, p.y) < 60 ? 545 : 330;
       if (p.vehicle.kind === 'horse' && inWater) speed = 190;
     } else if (inWater) speed = 128; // swimming
-    const sprint = (S.keys.shift && p.stamina > 1 && !p.vehicle);
+    const sprint = ((S.keys.shift || (S.touch.id !== null && analog > 0.92)) && p.stamina > 1 && !p.vehicle);
     if (sprint) { speed *= 1.45; p.stamina = Math.max(0, p.stamina - 26 * dt); }
+    speed *= 0.45 + 0.55 * analog; // gentle joystick tilt = gentle pace
     if (S.dodgeT > 0) speed *= 2.1;
     let nx = p.x + mx * speed * dt, ny = p.y + my * speed * dt;
     // vehicle terrain rules
@@ -1438,6 +1496,25 @@ function drawAtmosphere(night) {
       ctx.beginPath(); ctx.ellipse(bx, by, 1.8, 4.6, 0, 0, 6.283); ctx.fill();
     }
   }
+  // lantern glow around the hero after dark; golden dust motes by day
+  const px = S.player.x - S.cam.x, py = S.player.y - S.cam.y - 24;
+  if (night > 0.12) {
+    const flicker = 1 + Math.sin(S.t * 9.3) * 0.045 + Math.sin(S.t * 23.7) * 0.03;
+    const lg = ctx.createRadialGradient(px, py, 12, px, py, 240 * flicker);
+    lg.addColorStop(0, `rgba(255,196,110,${0.30 * night})`);
+    lg.addColorStop(0.55, `rgba(255,170,90,${0.13 * night})`);
+    lg.addColorStop(1, 'rgba(255,170,90,0)');
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(px, py, 240 * flicker, 0, 6.283); ctx.fill();
+  } else if (S.weather === 'clear') {
+    ctx.fillStyle = '#fff2c8';
+    for (let i = 0; i < 42; i++) {
+      const dx = (hash(i, 131) * VW + S.t * (14 + hash(i, 3) * 20)) % VW;
+      const dy = (hash(137, i) * VH + Math.sin(S.t * 0.7 + i * 2.3) * 26 + VH) % VH;
+      ctx.globalAlpha = 0.10 + 0.22 * Math.abs(Math.sin(S.t * 1.1 + i * 1.9));
+      ctx.beginPath(); ctx.arc(dx, dy, 1.4 + hash(i, 7) * 1.8, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
   // soft vignette
   const vg = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.46, VW / 2, VH / 2, Math.max(VW, VH) * 0.78);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(8,8,20,0.34)');
@@ -1550,9 +1627,9 @@ function drawHUD() {
   ctx.fillStyle = '#ffe9a8'; ctx.fillText(`⭐ ${S.stats.shards}/${SHARDS.length}`, 122, 152);
   ctx.fillStyle = '#bfeef8'; ctx.fillText(`🧪 ${p.inv.potion}  (Q)`, 226, 152);
 
-  // top-center clock / weather / region
+  // top-center clock / weather / region / compass
   const region = regionAt(p.x, p.y);
-  panel(VW / 2 - 196, 14, 392, 52);
+  panel(VW / 2 - 196, 14, 392, 82);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f8f2dc'; ctx.font = '700 19px Georgia, serif';
   const phase = S.hour >= 6 && S.hour < 12 ? '🌅 Morning' : S.hour >= 12 && S.hour < 17.5 ? '☀️ Afternoon'
@@ -1560,6 +1637,38 @@ function drawHUD() {
   ctx.fillText(`${phase} · ${clockText()}`, VW / 2, 38);
   ctx.fillStyle = '#c9c2ae'; ctx.font = '600 13px system-ui, sans-serif';
   ctx.fillText(`${region.name} · ${WEATHER_NAMES[S.weather]}`, VW / 2, 58);
+  // compass strip: cardinals scroll with your facing, ◆ marks the objective
+  {
+    const cw = 340, cx0 = VW / 2 - cw / 2, cy0 = 84;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(cx0, cy0 - 11, cw, 20); ctx.clip();
+    const rel = (ang) => {
+      let d = ang - p.dir;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    };
+    ctx.font = '800 13px system-ui, sans-serif';
+    for (const [label, ang] of [['N', -Math.PI / 2], ['E', 0], ['S', Math.PI / 2], ['W', Math.PI],
+      ['NE', -Math.PI / 4], ['SE', Math.PI / 4], ['SW', Math.PI * 0.75], ['NW', -Math.PI * 0.75]]) {
+      const x = VW / 2 + rel(ang) / Math.PI * cw;
+      if (x < cx0 + 8 || x > cx0 + cw - 8) continue;
+      ctx.fillStyle = label === 'N' ? '#ff9a7a' : '#c9c2ae';
+      ctx.fillText(label, x, cy0 + 5);
+    }
+    const obj = objectivePos();
+    if (obj && dist(p.x, p.y, obj.x, obj.y) > 60) {
+      const x = VW / 2 + rel(Math.atan2(obj.y - p.y, obj.x - p.x)) / Math.PI * cw;
+      const pulse = 6 + Math.sin(S.t * 5) * 1.6;
+      ctx.fillStyle = '#ffd98a';
+      ctx.save(); ctx.translate(clamp(x, cx0 + 10, cx0 + cw - 10), cy0 - 1); ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-pulse / 1.6, -pulse / 1.6, pulse * 1.25, pulse * 1.25); ctx.restore();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#f2c14e';
+    ctx.beginPath(); ctx.moveTo(VW / 2 - 6, cy0 - 13); ctx.lineTo(VW / 2 + 6, cy0 - 13);
+    ctx.lineTo(VW / 2, cy0 - 5); ctx.fill();
+  }
 
   // top-right menu buttons
   const menu = [
@@ -1605,9 +1714,49 @@ function drawHUD() {
 
   drawMinimap();
 
+  // first-30-seconds tutorial: three steps, then it celebrates and fades
+  const tut = S.tutorial;
+  const tutVisible = tut.doneT < 3.2;
+  if (tutVisible && !S.panel) {
+    const fade = tut.doneT > 0 ? clamp(3.2 - tut.doneT, 0, 1) : 1;
+    ctx.globalAlpha = fade;
+    panel(16, 176, 316, 116, 'rgba(34,30,16,0.94)');
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffd98a'; ctx.font = '800 13px system-ui, sans-serif';
+    ctx.fillText('✦ FIRST STEPS IN THE VALE', 32, 200);
+    const steps = [
+      [tut.moved, S.touch.seen ? 'Drag left side to move' : 'Move — WASD / arrows'],
+      [tut.talked, 'Talk to Mayor Mira — follow gold ◆, press F'],
+      [tut.attacked, S.touch.seen ? 'Tap right side to swing your sword' : 'Swing your sword — click / J'],
+    ];
+    steps.forEach(([done, label], i) => {
+      const y = 226 + i * 24;
+      ctx.font = '700 14.5px system-ui, sans-serif';
+      ctx.fillStyle = done ? '#8fe8a8' : '#f4ecd8';
+      ctx.fillText(done ? '✓' : '○', 32, y);
+      ctx.fillStyle = done ? 'rgba(180,220,190,0.75)' : '#f4ecd8';
+      ctx.fillText(label, 54, y);
+    });
+    ctx.globalAlpha = 1;
+    // pulsing guide arrow orbiting the hero, pointing at the objective
+    const obj = objectivePos();
+    if (obj && dist(p.x, p.y, obj.x, obj.y) > 90) {
+      const ang = Math.atan2(obj.y - p.y, obj.x - p.x);
+      const ax = p.x - S.cam.x + Math.cos(ang) * 74;
+      const ay = p.y - S.cam.y - 30 + Math.sin(ang) * 74;
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+      ctx.globalAlpha = fade * (0.75 + Math.sin(S.t * 5.2) * 0.25);
+      ctx.fillStyle = '#ffd98a';
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-9, -10); ctx.lineTo(-4, 0); ctx.lineTo(-9, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#2c1e08'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.restore(); ctx.globalAlpha = 1;
+    }
+  }
+
   // combo meter (right of the hero card, drains as the combo cools)
   if (S.combo >= 2) {
-    const cw = 168, cx2 = 16, cy2 = 176;
+    const cw = 168, cx2 = 16, cy2 = tutVisible ? 302 : 176;
     panel(cx2, cy2, cw, 62, 'rgba(52,34,14,0.92)');
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd98a'; ctx.font = '800 24px Georgia, serif';
@@ -1621,11 +1770,11 @@ function drawHUD() {
   const warden = S.enemies.find((e) => e.boss && !e.dead);
   if (warden && (warden.aggro || warden.hp < warden.maxhp) && dist(warden.x, warden.y, p.x, p.y) < 760) {
     const bw2 = Math.min(VW - 240, 620);
-    panel(VW / 2 - bw2 / 2, 76, bw2, 54, 'rgba(52,20,14,0.94)');
+    panel(VW / 2 - bw2 / 2, 106, bw2, 54, 'rgba(52,20,14,0.94)');
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffb04a'; ctx.font = '800 17px Georgia, serif';
-    ctx.fillText('🔥 THE CINDER WARDEN 🔥', VW / 2, 99);
-    bar(VW / 2 - bw2 / 2 + 18, 108, bw2 - 36, 13, warden.hp / warden.maxhp, '#e04a1e',
+    ctx.fillText('🔥 THE CINDER WARDEN 🔥', VW / 2, 129);
+    bar(VW / 2 - bw2 / 2 + 18, 138, bw2 - 36, 13, warden.hp / warden.maxhp, '#e04a1e',
       `${Math.ceil(warden.hp)} / ${warden.maxhp}`);
   }
 
@@ -1676,6 +1825,51 @@ function drawHUD() {
     }
   }
 
+  // low-health warning + saved indicator
+  if (p.hp / p.maxhp < 0.3 && !S.panel) {
+    const a = 0.35 + Math.sin(S.t * 6) * 0.25;
+    ctx.strokeStyle = `rgba(220,50,50,${a})`; ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, VW - 10, VH - 10);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffb0a0'; ctx.font = '800 16px system-ui, sans-serif';
+    ctx.fillText(p.inv.potion > 0 ? '⚠ Low health — press Q for a potion' : '⚠ Low health — rest at a campfire 🔥',
+      VW / 2, VH - 168);
+  }
+  if (S.saveFlashT > 0) {
+    ctx.globalAlpha = clamp(S.saveFlashT, 0, 1);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#b8e8c8'; ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText('💾 Saved', VW - 132, 36);
+    ctx.globalAlpha = 1;
+  }
+
+  // touch controls: joystick where the thumb landed, action buttons right
+  if (S.touch.seen && !S.panel) {
+    if (S.touch.id !== null) {
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(S.touch.ox, S.touch.oy, 58, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = '#ffd98a';
+      ctx.beginPath();
+      ctx.arc(S.touch.ox + S.touch.dx * 44, S.touch.oy + S.touch.dy * 44, 26, 0, 6.283);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    const tbtn = (x, y, r, label, fn) => {
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = 'rgba(34,38,64,0.9)';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(242,193,78,0.8)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#f8f2dc'; ctx.font = `700 ${r > 34 ? 15 : 12.5}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.fillText(label, x, y + 5);
+      S.buttons.push({ x: x - r, y: y - r, w: r * 2, h: r * 2, fn });
+    };
+    tbtn(VW - 72, VH - 272, 42, '⚔ ATK', () => attack());
+    tbtn(VW - 162, VH - 272, 32, '💨', () => doDodge());
+    tbtn(VW - 242, VH - 272, 32, '💬', () => { const n = nearestNpc(); if (n) talkTo(n); else toggleMount(); });
+  }
+
   // toasts
   S.toasts.forEach((t, i) => {
     const alpha = clamp(Math.min(t.t * 4, (4.6 - t.t) * 1.6), 0, 1);
@@ -1719,6 +1913,33 @@ function drawHUD() {
     if (!S.achT) S.achT = S.t;
     if (S.t - S.achT > 3.6) { S.achQueue.shift(); S.achT = null; }
   }
+}
+function drawEnding() {
+  if (S.endingT <= 0) return;
+  const a = clamp(Math.min((9 - S.endingT) * 1.4, S.endingT * 1.2), 0, 1);
+  ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(16,14,34,0.55)'; ctx.fillRect(0, 0, VW, VH);
+  const w = Math.min(VW - 80, 620), h = 330;
+  const x = VW / 2 - w / 2, y = VH / 2 - h / 2;
+  panel(x, y, w, h, 'rgba(26,24,48,0.96)');
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd98a'; ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillText('✦  THE ASHEN GATE IS SEALED  ✦', VW / 2, y + 48);
+  ctx.fillStyle = '#f8f2dc'; ctx.font = '700 42px Georgia, serif';
+  ctx.fillText('Dawn over Aurelia', VW / 2, y + 100);
+  ctx.fillStyle = '#e8e2d0'; ctx.font = 'italic 600 16.5px Georgia, serif';
+  wrapText('The Cinder Warden has fallen, the shards sing in harmony, and ' +
+    'morning returns to the Vale. Thank you for playing, dawn-bringer.',
+    VW / 2, y + 140, w - 120, 24, 3);
+  const mins = Math.max(1, Math.round(S.playT / 60));
+  ctx.font = '700 16px system-ui, sans-serif'; ctx.fillStyle = '#f2c14e';
+  ctx.fillText(`⭐ ${S.stats.shards}/${SHARDS.length} shards   ·   📜 ${S.stats.questsDone}/${QUESTS.length} quests   ·   ` +
+    `🗺️ ${S.visited.size}/${REGIONS.length} regions`, VW / 2, y + 232);
+  ctx.fillStyle = '#c9c2ae'; ctx.font = '600 14.5px system-ui, sans-serif';
+  ctx.fillText(`Level ${S.player.level} · ${S.stats.kills} monsters defeated · ~${mins} min in the Vale`, VW / 2, y + 262);
+  ctx.fillStyle = '#8fe8a8'; ctx.font = '700 15px system-ui, sans-serif';
+  ctx.fillText('The Vale stays open — keep exploring, or press P to save your legend.', VW / 2, y + 298);
+  ctx.globalAlpha = 1;
 }
 function drawIntroBars() {
   if (S.introT <= 0) return;
@@ -2061,6 +2282,7 @@ function drawHelp() {
     ['Combos', 'Chain hits without whiffing: damage grows, crits flash orange'],
     ['M · L · I', 'World map · quest journal & achievements · satchel'],
     ['P · N · H', 'Save now · mute · this help'],
+    ['Touch', 'Drag left half to move (push far to sprint) · tap right half / ⚔ to attack · 💬 talk/ride'],
     ['Goal', 'Follow the 4-chapter main story to the Ashen Gate, help the Vale with 11 side quests,'],
     ['', 'collect 48 Star Shards, visit 8 regions and earn 14 achievements.'],
     ['Day & night', 'A full day lasts 8 minutes. Weather changes with the region: rain, snow,'],
@@ -2068,7 +2290,7 @@ function drawHelp() {
     ['Saving', 'Autosaves every 25 seconds to this browser. Continue from the title screen.'],
   ];
   rows.forEach(([k, v], i) => {
-    const ry = y + 84 + i * 37;
+    const ry = y + 78 + i * 33;
     if (k) {
       ctx.fillStyle = 'rgba(242,193,78,0.16)'; rr(x + 26, ry - 19, 168, 27, 7); ctx.fill();
       ctx.fillStyle = '#ffd98a'; ctx.font = '700 13.5px system-ui, sans-serif';
@@ -2187,6 +2409,8 @@ function startGame(continued) {
     S.achievements = new Set();
     S.stats = { kills: 0, crafted: 0, questsDone: 0, shards: 0, mounts: new Set() };
     S.combo = 0; S.comboT = 0; S.displayHp = S.player.maxhp;
+    S.tutorial = { moved: false, talked: false, attacked: false, doneT: 0 };
+    S.endingT = 0; S.playT = 0; S.ambientT = 2.5;
     S.respawn = { x: 2400, y: 2080, name: 'Emberfall fountain' };
     SHARDS.forEach((s) => { s.taken = false; });
     PICKUPS.forEach((s) => { s.taken = false; });
@@ -2255,6 +2479,44 @@ canvas.addEventListener('mousedown', (e) => {
   if (S.mode === 'play' && !S.panel) attack();
 });
 window.addEventListener('mouseup', () => { S.mouse.down = false; });
+
+// touch: left half = virtual joystick, buttons first, right half tap = attack
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault(); audio();
+  S.touch.seen = true;
+  for (const t of e.changedTouches) {
+    S.mouse.x = t.clientX; S.mouse.y = t.clientY;
+    let hitButton = false;
+    for (let i = S.buttons.length - 1; i >= 0; i--) {
+      const b = S.buttons[i];
+      if (t.clientX >= b.x && t.clientX <= b.x + b.w && t.clientY >= b.y && t.clientY <= b.y + b.h) {
+        b.fn(); hitButton = true; break;
+      }
+    }
+    if (hitButton || S.mode !== 'play' || S.panel) continue;
+    if (t.clientX < VW * 0.45 && S.touch.id === null) {
+      S.touch.id = t.identifier; S.touch.ox = t.clientX; S.touch.oy = t.clientY;
+      S.touch.dx = 0; S.touch.dy = 0; S.introT = 0;
+    } else {
+      attack();
+    }
+  }
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier !== S.touch.id) continue;
+    S.touch.dx = clamp((t.clientX - S.touch.ox) / 58, -1, 1);
+    S.touch.dy = clamp((t.clientY - S.touch.oy) / 58, -1, 1);
+  }
+}, { passive: false });
+const endTouch = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === S.touch.id) { S.touch.id = null; S.touch.dx = 0; S.touch.dy = 0; }
+  }
+};
+canvas.addEventListener('touchend', endTouch);
+canvas.addEventListener('touchcancel', endTouch);
 
 // ---------------------------------------------------------------- shot staging
 function stageShot() {
@@ -2382,6 +2644,7 @@ function frame(now) {
   } else {
     drawWorld();
     drawHUD();
+    drawEnding();
     drawIntroBars();
     if (S.panel === 'map') drawMap();
     else if (S.panel === 'journal') drawJournal();

@@ -12,6 +12,14 @@ browser — no build step, no downloads, no network requests. Cross a
 4-chapter main story to the Ashen Gate; and help the Vale's townsfolk along
 the way.
 
+**New in v3 — polish, not bloat:** a first-30-seconds tutorial checklist with
+a pulsing guide arrow to your objective, a compass strip with a gold ◆
+objective marker, full touch controls (virtual joystick + action buttons),
+a gentle synthesised ambient score under the sound effects, chapter cards
+between story acts, a proper ending celebration when dawn returns, lantern
+glow after dark, golden dust by day, low-health warnings and a saved
+indicator.
+
 ![Aurelia Vale title screen](screenshots/1-title.jpg)
 
 ![Emberfall Town at dusk](screenshots/2-cover.jpg)
@@ -66,6 +74,7 @@ npx serve game        # or: python3 -m http.server -d game
 | G | Rest at a campfire (heal, pass time, set waking point) |
 | M · L · I | World map · quest journal & achievements · satchel |
 | P · N · H | Save now · mute · help |
+| Touch | Drag left half to move (push far to sprint) · tap right half / ⚔ to attack · 💬 talk/ride |
 
 ## Project layout
 
